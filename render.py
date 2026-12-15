@@ -32,6 +32,7 @@ TZ = ZoneInfo(os.environ.get("DASH_TZ", "Asia/Ho_Chi_Minh"))
 # Bố cục (biến DASH_LAYOUT): lich = ngày + thời tiết ở đầu (mặc định) · claude = bỏ đầu trang, mục Claude to ở trên cùng
 TITLE = os.environ.get("DASH_TITLE") or "Claude"   # tiêu đề bố cục "claude"
 LAYOUT = (os.environ.get("DASH_LAYOUT") or "lich").strip().lower()
+MAX_TASKS = int(os.environ.get("DASH_MAX_TASKS", "3"))   # số việc cần làm hiện tối đa
 SKIP_CALENDARS = {s.strip() for s in os.environ.get("DASH_SKIP_CALENDARS", "").split(",") if s.strip()}
 
 FONT_DIR = Path(__file__).parent / "fonts"
@@ -389,7 +390,7 @@ def draw_heatmap(d, y: int, daily: dict | None, today: date, weeks: int = 32) ->
         first = start + timedelta(days=7 * c)
         if first.day <= 7:   # tháng mới bắt đầu trong cột này → ghi tên tháng dưới cột
             d.text((x0 + c * (cell + gap), y + 7 * (cell + gap) + 2), f"T{first.month}", font=fl, fill=MID)
-    return y + 7 * (cell + gap) + 34
+    return y + 7 * (cell + gap) + 28
 
 
 def _find_fable(usage: dict) -> dict | None:
@@ -702,7 +703,7 @@ def render(events: list[Event], tasks: list[Task], now: datetime, weather: Weath
     if LAYOUT == "claude":
         # ============ BỐ CỤC CLAUDE: không có đầu trang, Claude to ở trên cùng
         y = draw_claude_big(d, 40, CLAUDE_USAGE, now)
-        y = draw_heatmap(d, y - 4, (CLAUDE_USAGE or {}).get("daily"), today) + 10
+        y = draw_heatmap(d, y - 4, (CLAUDE_USAGE or {}).get("daily"), today) + 4
     else:
         # ============ HEADER: ngày + âm lịch | thời tiết
         y = 56
@@ -755,7 +756,8 @@ def render(events: list[Event], tasks: list[Task], now: datetime, weather: Weath
 
     # ---- tính trước khối dưới cùng (lịch hôm nay + ngày mai) để todo lấp phần giữa
     footer_y = H - 64
-    min_todo = 62 + 2 * 52 if tasks else 110   # luôn chừa chỗ cho ít nhất ~3 việc
+    # Việc cần làm: luôn đủ chỗ cho đúng MAX_TASKS việc (+ 1 dòng "+ N việc nữa" nếu còn), phần dư dành cho lịch
+    min_todo = (62 + min(len(tasks), MAX_TASKS) * 48 + (40 if len(tasks) > MAX_TASKS else 0)) if tasks else 110
     cal_max, tom_max = 6, 3
 
     def _bottom_h(cm, tm):
@@ -788,8 +790,12 @@ def render(events: list[Event], tasks: list[Task], now: datetime, weather: Weath
         tag_w = int(d.textlength(tag, font=f_tag)) + 28 if tag else 0
         text_w = W - 2 * MARGIN - box - 24 - (tag_w + 20 if tag else 0)
         line = fit(d, t.title, f_task, text_w)
+        if i == MAX_TASKS:
+            d.text((MARGIN, y + 4), f"+ {len(tasks_open) - i} việc nữa", font=f_sub, fill=MID)
+            y += 44
+            break
         limit = bottom_y - (16 if i == len(tasks_open) - 1 else 44)  # chừa chỗ cho "+ N việc nữa"
-        row_h = 48
+        row_h = 44
         if y + row_h > limit:
             d.text((MARGIN, y + 4), f"+ {len(tasks_open) - i} việc nữa", font=f_sub, fill=MID)
             y += 44
