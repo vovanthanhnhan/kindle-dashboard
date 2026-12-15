@@ -25,7 +25,7 @@ if pgrep -f "$DIR/loop.sh" >/dev/null 2>&1; then
 fi
 
 echo "Dang bat dashboard..."
-echo "Thoat: bam nut nguon 1 lan."
+echo "Thoat: bam nut nguon 1 lan (may khoi dong lai ~3 phut)."
 sleep 3
 # chạy nền, tách khỏi tiến trình giao diện để không bị dừng theo
 if command -v setsid >/dev/null 2>&1; then

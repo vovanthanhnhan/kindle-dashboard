@@ -1,6 +1,6 @@
 #!/bin/sh
 # Vòng lặp dashboard: bật Wi-Fi → tải PNG → hiển thị bằng eips → tắt Wi-Fi → ngủ (RTC) → lặp lại.
-# Được chạy nền bởi documents/Dashboard.sh. Thoát: bấm nút nguồn 1 lần (dự phòng: giữ ~40 giây để khởi động lại).
+# Được chạy nền bởi documents/Dashboard.sh. Thoát: bấm nút nguồn 1 lần, máy tự khởi động lại về giao diện thường (~3 phút).
 # Cách tắt giao diện, đánh thức bằng RTC dựa theo usetrmnl/trmnl-kindle (MIT).
 
 DIR="${DASH_DIR:-/mnt/us/dashboard}"
@@ -32,6 +32,8 @@ init() {
   initctl stop webreader >/dev/null 2>&1
   { echo powersave > /sys/devices/system/cpu/cpu0/cpufreq/scaling_governor; } 2>/dev/null
   lipc-set-prop com.lab126.powerd preventScreenSaver 1 2>/dev/null
+  # Giao diện tắt không đồng bộ và xoá màn hình khi tắt xong: chờ để không xoá mất ảnh vừa vẽ
+  sleep 8
 }
 
 wait_net() {
@@ -62,7 +64,7 @@ fetch_and_show() {
   fi
   eips -c
   sleep 1
-  eips -g "$IMG"
+  out=$(eips -f -g "$IMG" 2>&1) || log "eips lỗi: $out"
   b=$(battery)
   if [ "$b" -lt "${LOW_BATTERY:-15}" ] 2>/dev/null; then
     eips 1 1 "PIN YEU ${b}% - HAY SAC"
@@ -124,13 +126,13 @@ exit_dashboard() {
   log "Bấm nút nguồn → thoát dashboard, bật lại giao diện Kindle"
   echo 0 > "$RTC/wakealarm" 2>/dev/null
   eips -c
-  eips 1 1 "Dang thoat dashboard, cho chut..."
+  eips 1 1 "Dang thoat dashboard, may khoi dong lai ~3 phut..."
   lipc-set-prop com.lab126.powerd preventScreenSaver 0 2>/dev/null
   wifi 1
-  /etc/init.d/framework start 2>/dev/null || {
-    start lab126_gui >/dev/null 2>&1
-    start framework >/dev/null 2>&1 || initctl start framework >/dev/null 2>&1
-  }
+  # Bật lại giao diện bằng lệnh start bị treo ở "Your Kindle is restarting" trên firmware mới
+  # → khởi động lại cả máy cho chắc (mất ~3 phút)
+  sync
+  reboot
   exit 0
 }
 

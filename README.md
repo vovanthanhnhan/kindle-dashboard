@@ -140,7 +140,7 @@ Từ giờ GitHub tự vẽ lại ảnh khoảng 15 phút/lần từ 8h–24h, v
 3. Rút cáp. Trong Thư viện sẽ có "cuốn sách" **Dashboard Lich & Todo**. Bấm vào để bật.
    Kindle tắt giao diện thường, hiện dashboard, rồi cứ đến giờ lại tự bật Wi-Fi, tải ảnh mới, tắt Wi-Fi và ngủ.
 
-**Thoát về Kindle bình thường:** bấm nút nguồn **1 lần**. Nếu không được thì giữ nút nguồn khoảng 40 giây cho máy khởi động lại.
+**Thoát về Kindle bình thường:** bấm nút nguồn **1 lần**, máy tự khởi động lại về giao diện thường (khoảng 3 phút). Nếu không được thì giữ nút nguồn đủ 40 giây.
 **Bật lại:** bấm "Dashboard Lich & Todo" trong Thư viện. Mỗi lần mở là tải ảnh mới ngay.
 
 ---
