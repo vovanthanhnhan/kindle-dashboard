@@ -345,6 +345,53 @@ def draw_claude_big(d, y: int, usage: dict | None, now: datetime) -> int:
     return y + 140
 
 
+
+def draw_heatmap(d, y: int, daily: dict | None, today: date, weeks: int = 32) -> int:
+    """Bảng ô vuông kiểu GitHub: mỗi ô là 1 ngày (hàng T2→CN, cột là tuần, cũ → mới từ trái sang),
+    càng đậm = hôm đó Claude Code trả lời càng nhiều lượt. Ô viền đậm = hôm nay."""
+    counts = {}
+    for k, v in (daily or {}).items():
+        try:
+            counts[date.fromisoformat(k)] = int(v)
+        except (ValueError, TypeError):
+            pass
+    start = today - timedelta(days=today.weekday() + 7 * (weeks - 1))   # thứ Hai của cột đầu
+    used = sorted(v for k, v in counts.items() if start <= k <= today and v > 0)
+    streak, k = 0, today if counts.get(today) else today - timedelta(days=1)
+    while counts.get(k):
+        streak, k = streak + 1, k - timedelta(days=1)
+    y = section_title(d, y, "Claude Code", f"{len(used)} ngày dùng · chuỗi {streak} ngày")
+    # 4 mức đậm theo tứ phân vị của các ngày có dùng (như GitHub)
+    q = [used[len(used) * i // 4] for i in (1, 2, 3)] if used else [0, 0, 0]
+    shades = [None, LIGHT, MID, DARK, BLACK]
+    label_w, gap = 50, 4
+    cell = (W - 2 * MARGIN - label_w - (weeks - 1) * gap) / weeks
+    fl = font("Medium", 19)
+    for r in range(7):
+        if r % 2 == 0:   # T2, T4, T6, CN cho đỡ rối
+            d.text((MARGIN, y + r * (cell + gap) + cell / 2), THU_NGAN[r], font=fl, fill=MID, anchor="lm")
+    x0 = MARGIN + label_w
+    for c in range(weeks):
+        for r in range(7):
+            day = start + timedelta(days=7 * c + r)
+            if day > today:
+                continue
+            x, yy = x0 + c * (cell + gap), y + r * (cell + gap)
+            v = counts.get(day, 0)
+            lv = 0 if not v else 1 + sum(v > t for t in q)
+            box = [x, yy, x + cell, yy + cell]
+            if lv:
+                d.rounded_rectangle(box, radius=4, fill=shades[lv])
+            else:
+                d.rounded_rectangle(box, radius=4, outline=LIGHT, width=2)
+            if day == today:
+                d.rounded_rectangle([x - 4, yy - 4, x + cell + 4, yy + cell + 4], radius=6, outline=BLACK, width=4)
+        first = start + timedelta(days=7 * c)
+        if first.day <= 7:   # tháng mới bắt đầu trong cột này → ghi tên tháng dưới cột
+            d.text((x0 + c * (cell + gap), y + 7 * (cell + gap) + 2), f"T{first.month}", font=fl, fill=MID)
+    return y + 7 * (cell + gap) + 34
+
+
 def _find_fable(usage: dict) -> dict | None:
     """Tìm mức dùng Fable. API đặt nó trong danh sách "limits" (kind weekly_scoped,
     scope.model.display_name = "Fable"); Apps Script gửi kèm bản thô trong trường "raw"."""
@@ -655,8 +702,7 @@ def render(events: list[Event], tasks: list[Task], now: datetime, weather: Weath
     if LAYOUT == "claude":
         # ============ BỐ CỤC CLAUDE: không có đầu trang, Claude to ở trên cùng
         y = draw_claude_big(d, 40, CLAUDE_USAGE, now)
-        d.line([(MARGIN, y - 20), (W - MARGIN, y - 20)], fill=PALE, width=2)
-        y += 14
+        y = draw_heatmap(d, y - 4, (CLAUDE_USAGE or {}).get("daily"), today) + 10
     else:
         # ============ HEADER: ngày + âm lịch | thời tiết
         y = 56
@@ -693,8 +739,8 @@ def render(events: list[Event], tasks: list[Task], now: datetime, weather: Weath
     timed = [e for e in ev_today if not e.all_day]
     nxt = next((e for e in timed if e.end > now), None)
 
-    # ============ THẺ "TIẾP THEO" (nền đen, nổi bật trên e-ink)
-    if nxt:
+    # ============ THẺ "TIẾP THEO" (nền đen, nổi bật trên e-ink) — bố cục claude bỏ thẻ này cho bảng ô vuông
+    if nxt and LAYOUT != "claude":
         live = nxt.start <= now
         has_loc = bool(nxt.location)
         ch = 150 if has_loc else 118
@@ -709,7 +755,7 @@ def render(events: list[Event], tasks: list[Task], now: datetime, weather: Weath
 
     # ---- tính trước khối dưới cùng (lịch hôm nay + ngày mai) để todo lấp phần giữa
     footer_y = H - 64
-    min_todo = 62 + 3 * 72 if tasks else 140   # luôn chừa chỗ cho ít nhất ~3 việc
+    min_todo = 62 + 2 * 52 if tasks else 110   # luôn chừa chỗ cho ít nhất ~3 việc
     cal_max, tom_max = 6, 3
 
     def _bottom_h(cm, tm):
@@ -732,10 +778,10 @@ def render(events: list[Event], tasks: list[Task], now: datetime, weather: Weath
     right = f"{len(tasks_open)} việc" + (f" · {overdue} quá hạn" if overdue else "") + \
         (f" · {due_today} hôm nay" if due_today else "")
     y = section_title(d, y, "Việc cần làm", right if tasks_open else "")
-    f_task, box = font("Medium", 32), 36   # mỗi việc đúng 1 dòng, dài thì cắt "…"
+    f_task, box = font("Medium", 27), 28   # mỗi việc đúng 1 dòng, dài thì cắt "…"
     if not tasks_open:
-        d.text((MARGIN, y + 6), "Không còn việc nào. Tuyệt vời!", font=font("Regular", 36), fill=MID)
-        y += 70
+        d.text((MARGIN, y), "Không còn việc nào. Tuyệt vời!", font=font("Regular", 28), fill=MID)
+        y += 48
     for i, t in enumerate(tasks_open):
         tag = due_tag(t, today)
         f_tag = font("SemiBold", 22)
@@ -743,24 +789,24 @@ def render(events: list[Event], tasks: list[Task], now: datetime, weather: Weath
         text_w = W - 2 * MARGIN - box - 24 - (tag_w + 20 if tag else 0)
         line = fit(d, t.title, f_task, text_w)
         limit = bottom_y - (16 if i == len(tasks_open) - 1 else 44)  # chừa chỗ cho "+ N việc nữa"
-        row_h = 66
+        row_h = 48
         if y + row_h > limit:
             d.text((MARGIN, y + 4), f"+ {len(tasks_open) - i} việc nữa", font=f_sub, fill=MID)
             y += 44
             break
-        d.rounded_rectangle([MARGIN, y + 4, MARGIN + box, y + 4 + box], radius=8, outline=BLACK, width=4)
-        d.text((MARGIN + box + 24, y + 22), line, font=f_task, fill=BLACK, anchor="lm")
+        d.rounded_rectangle([MARGIN, y + 4, MARGIN + box, y + 4 + box], radius=7, outline=BLACK, width=3)
+        d.text((MARGIN + box + 20, y + 18), line, font=f_task, fill=BLACK, anchor="lm")
         if tag:
             x1, x0 = W - MARGIN, W - MARGIN - tag_w
             if tag in ("Quá hạn", "Hôm nay"):
-                d.rounded_rectangle([x0, y + 4, x1, y + 40], radius=18, fill=BLACK)
-                d.text(((x0 + x1) / 2, y + 22), tag, font=f_tag, fill=WHITE, anchor="mm")
+                d.rounded_rectangle([x0, y + 2, x1, y + 34], radius=16, fill=BLACK)
+                d.text(((x0 + x1) / 2, y + 18), tag, font=f_tag, fill=WHITE, anchor="mm")
             else:
-                d.rounded_rectangle([x0, y + 4, x1, y + 40], radius=18, outline=MID, width=2)
-                d.text(((x0 + x1) / 2, y + 22), tag, font=f_tag, fill=DARK, anchor="mm")
+                d.rounded_rectangle([x0, y + 2, x1, y + 34], radius=16, outline=MID, width=2)
+                d.text(((x0 + x1) / 2, y + 18), tag, font=f_tag, fill=DARK, anchor="mm")
         y += row_h
-        d.line([(MARGIN + box + 28, y - 8), (W - MARGIN, y - 8)], fill=PALE, width=2)
-        y += 6
+        d.line([(MARGIN + box + 20, y - 6), (W - MARGIN, y - 6)], fill=PALE, width=2)
+        y += 4
 
     # ============ LỊCH HÔM NAY (gọn, ghim phía dưới)
     y = bottom_y

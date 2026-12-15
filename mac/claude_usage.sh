@@ -51,6 +51,9 @@ if [ "$CODE" != "200" ]; then
   exit 1
 fi
 
+# kèm số lượt dùng Claude Code mỗi ngày (cho bảng ô vuông); lỗi thì gửi như cũ
+WITH_DAYS="$(printf '%s' "$BODY" | /usr/bin/python3 "$DIR/claude_days.py" 2>/dev/null)" && BODY="$WITH_DAYS"
+
 POST="$(curl -s -L -m 30 -H 'Content-Type: application/json' --data "$BODY" "$DATA_URL")"
 case "$POST" in
   *'"ok":true'*) log "OK $(echo "$BODY" | tr -d '\n' | cut -c1-160)" ;;

@@ -35,7 +35,9 @@ function doPost(e) {
   });
   // Bản thô (chỉ các mục khác null): Fable nằm trong danh sách "limits" ở đây
   const raw = {};
-  Object.keys(body).forEach(function (k) { if (body[k] !== null) raw[k] = body[k]; });
+  Object.keys(body).forEach(function (k) { if (body[k] !== null && k !== 'daily') raw[k] = body[k]; });
+  // Số lượt dùng Claude Code mỗi ngày {"2026-12-15": 363, ...} cho bảng ô vuông
+  if (body.daily && typeof body.daily === 'object') keep.daily = body.daily;
   keep.raw = JSON.stringify(raw).slice(0, 6000);
   PropertiesService.getScriptProperties().setProperty('claude_usage', JSON.stringify(keep));
   return ContentService.createTextOutput('{"ok":true}').setMimeType(ContentService.MimeType.JSON);
