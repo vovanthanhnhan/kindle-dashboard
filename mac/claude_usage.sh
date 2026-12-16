@@ -14,6 +14,15 @@ log() { echo "$(date '+%Y-%m-%d %H:%M:%S') $*" >> "$LOG"; tail -n 500 "$LOG" > "
 DATA_URL="$(cat "$URL_FILE" 2>/dev/null)"
 [ -n "$DATA_URL" ] || { log "Thiếu file $URL_FILE"; exit 1; }
 
+# Lịch chạy (cron) của GitHub rất thất thường → khi thoát, ra lệnh GitHub vẽ lại ảnh ngay (kể cả khi lấy mức dùng lỗi).
+# File ~/.kindle-dashboard-repo chứa "tên-github/tên-repo"; cần gh đã đăng nhập.
+REPO="$(cat "$HOME/.kindle-dashboard-repo" 2>/dev/null)"
+trigger() {
+  [ -n "$REPO" ] || return
+  gh workflow run update.yml -R "$REPO" >/dev/null 2>&1 || log "Không kích hoạt được GitHub ($REPO)"
+}
+trap trigger EXIT
+
 get_token() {
   local creds
   creds="$(security find-generic-password -s "Claude Code-credentials" -w 2>/dev/null)"
