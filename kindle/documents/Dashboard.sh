@@ -1,8 +1,9 @@
 #!/bin/sh
 # Name: Dashboard Lich & Todo
 
-# Bấm vào "sách" này trong thư viện để bật màn hình dashboard.
-# Muốn quay lại Kindle bình thường: bấm nút nguồn 1 lần (không được thì giữ ~40 giây).
+# Bấm vào "sách" này trong thư viện để BẬT dashboard làm màn hình chờ.
+# Bật rồi: bấm nút nguồn → hiện dashboard; bấm lần nữa → về Kindle.
+# Bấm lại "sách" này lần nữa để TẮT dashboard (màn hình chờ trở lại như cũ).
 
 DIR=/mnt/us/dashboard
 
@@ -20,13 +21,17 @@ case "$IMAGE_URL" in
 esac
 
 if pgrep -f "$DIR/loop.sh" >/dev/null 2>&1; then
-  echo "Dashboard dang chay roi."
+  pkill -f "$DIR/loop.sh"
+  pkill -f "lipc-wait-event -m com.lab126.powerd goingToScreenSaver"
+  echo "$(date '+%Y-%m-%d %H:%M:%S') === Tắt dashboard ===" >> "$DIR/log.txt"
+  echo "Da TAT dashboard."
+  echo "Bam lai 'Dashboard Lich & Todo' de bat lai."
   exit 0
 fi
 
-echo "Dang bat dashboard..."
-echo "Thoat: bam nut nguon 1 lan (may khoi dong lai ~3 phut)."
-sleep 3
+echo "Da BAT dashboard."
+echo "Bam nut nguon: hien dashboard."
+echo "Bam nut nguon lan nua: ve Kindle."
 # chạy nền, tách khỏi tiến trình giao diện để không bị dừng theo
 if command -v setsid >/dev/null 2>&1; then
   setsid sh "$DIR/loop.sh" >/dev/null 2>&1 < /dev/null &

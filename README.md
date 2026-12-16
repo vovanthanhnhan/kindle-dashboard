@@ -138,10 +138,10 @@ Từ giờ GitHub tự vẽ lại ảnh khoảng 15 phút/lần từ 8h–24h, v
    - cả thư mục **`kindle/dashboard/`** vào **gốc ổ Kindle**, để thành `Kindle/dashboard/`
    - file **`kindle/documents/Dashboard.sh`** vào thư mục **`documents`** của Kindle
 3. Rút cáp. Trong Thư viện sẽ có "cuốn sách" **Dashboard Lich & Todo**. Bấm vào để bật.
-   Kindle tắt giao diện thường, hiện dashboard, rồi cứ đến giờ lại tự bật Wi-Fi, tải ảnh mới, tắt Wi-Fi và ngủ.
+   Màn hình báo "Da BAT dashboard". Từ giờ dashboard là **màn hình chờ** của Kindle: Kindle ngủ là dashboard hiện lên, và trong lúc ngủ cứ đến giờ máy tự thức dậy tải ảnh mới rồi ngủ tiếp.
 
-**Thoát về Kindle bình thường:** bấm nút nguồn **1 lần**, máy tự khởi động lại về giao diện thường (khoảng 3 phút). Nếu không được thì giữ nút nguồn đủ 40 giây.
-**Bật lại:** bấm "Dashboard Lich & Todo" trong Thư viện. Mỗi lần mở là tải ảnh mới ngay.
+**Hiện dashboard:** bấm nút nguồn 1 lần (cho Kindle ngủ). **Về đọc sách:** bấm nút nguồn lần nữa, về giao diện Kindle ngay.
+**Tắt dashboard** (màn hình chờ trở lại như cũ): bấm "Dashboard Lich & Todo" thêm một lần. Kindle khởi động lại thì dashboard tắt, bấm lại để bật.
 
 ---
 
@@ -151,12 +151,11 @@ Hầu hết tuỳ chỉnh nằm trong file `.github/workflows/update.yml` trên 
 
 | Muốn | Sửa gì |
 |---|---|
-| Cập nhật ngay, không chờ | Tab **Actions** → Cập nhật dashboard Kindle → **Run workflow**. Có ✅ thì thoát và mở lại Dashboard trên Kindle. |
+| Cập nhật ngay, không chờ | Tab **Actions** → Cập nhật dashboard Kindle → **Run workflow**. Có ✅ thì đánh thức Kindle rồi cho ngủ lại (bấm nút nguồn 2 lần). |
 | Đổi thành phố thời tiết | `DASH_LAT`, `DASH_LON` trong `update.yml` |
 | Chữ to/nhỏ hơn | `DASH_SCALE` trong `update.yml`: mặc định `"1.15"`. Số nhỏ hơn (ví dụ `"1.0"`) thì chữ nhỏ hơn, hiện được nhiều việc/sự kiện hơn. |
 | Ẩn bớt lịch | **Settings → Secrets and variables → Actions → tab Variables** → tạo `DASH_SKIP_CALENDARS` = tên các lịch muốn ẩn, cách nhau dấu phẩy (ví dụ `Holidays in Vietnam,Birthdays`) |
 | Đổi giờ ngủ đêm, tần suất làm mới | `config.sh` trên Kindle (cắm cáp, mở `dashboard/config.sh`) |
-| Màn hình bị bóng mờ | Trong `dashboard/loop.sh` trên Kindle, đổi `eips -g "$IMG"` thành `eips -f -g "$IMG"` (làm mới toàn màn hình, nháy đen 1 cái mỗi lần) |
 
 ---
 
@@ -205,7 +204,7 @@ Phần này dành cho người **dùng gói Claude Pro/Max** và **có một chi
 | Script báo "Chưa có GitHub CLI (gh)" / "Chưa có git" | Cài theo Phần 2, Cách A, bước 1. Windows nhớ chạy trong **Git Bash**. |
 | Script báo repo đã tồn tại | Chạy lại, chọn tên repo khác. |
 | Kindle báo "Chua sua IMAGE_URL" | Chưa có link ảnh trong `dashboard/config.sh` (Phần 3, bước 1). |
-| Kindle hiện ảnh cũ | GitHub chạy lịch trễ, hoặc Kindle chưa đến giờ tải. Run workflow tay, rồi thoát và mở lại Dashboard. Xem thêm `dashboard/log.txt` trên Kindle. |
+| Kindle hiện ảnh cũ | GitHub chạy lịch trễ, hoặc Kindle chưa đến giờ tải. Run workflow tay, rồi bấm nút nguồn 2 lần. Xem thêm `dashboard/log.txt` trên Kindle. |
 | Actions báo ❌ ở bước "Tải font Inter" | Lỗi mạng thoáng qua, bấm **Re-run jobs**. Nếu vẫn lỗi thì dashboard dùng font dự phòng. |
 | Actions báo ❌ ở bước deploy ("No artifacts…") | Lỗi phía GitHub, tự hết ở lượt sau. Muốn ngay thì bấm **Re-run failed jobs**. |
 | Actions báo lỗi "Apps Script báo lỗi… kiểm tra token" | DATA_URL sai token. Dán DATA_URL vào trình duyệt: ra `{"error":"forbidden"}` là sai. Sửa secret `DATA_URL`. |

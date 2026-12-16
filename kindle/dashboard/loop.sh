@@ -1,20 +1,23 @@
 #!/bin/sh
-# Vòng lặp dashboard: bật Wi-Fi → tải PNG → hiển thị bằng eips → tắt Wi-Fi → ngủ (RTC) → lặp lại.
-# Được chạy nền bởi documents/Dashboard.sh. Thoát: bấm nút nguồn 1 lần, máy tự khởi động lại về giao diện thường (~3 phút).
-# Cách tắt giao diện, đánh thức bằng RTC dựa theo usetrmnl/trmnl-kindle (MIT).
+# Dashboard làm MÀN HÌNH CHỜ của Kindle:
+#   bấm nút nguồn → Kindle ngủ, dashboard hiện lên; bấm lần nữa → về giao diện Kindle ngay.
+#   Trong lúc ngủ, cứ INTERVAL_MIN phút Kindle tự thức dậy tải ảnh mới rồi ngủ tiếp.
+# Không tắt giao diện, không tự ép máy ngủ: để powerd của Kindle lo ngủ/thức, ta chỉ
+#   - vẽ ảnh khi powerd báo "goingToScreenSaver" / "wakeupFromSuspend"
+#   - hẹn giờ thức bằng rtcWakeup khi powerd báo "readyToSuspend"
+# (Cách cũ tự ép ngủ bằng /sys/power/state thì giành quyền với powerd: Wi-Fi không lên, nút nguồn vô tác dụng.)
+# Được chạy nền bởi documents/Dashboard.sh (bấm lần nữa để tắt).
 
 DIR="${DASH_DIR:-/mnt/us/dashboard}"
 LOG="$DIR/log.txt"
-IMG="/tmp/dashboard.png"
+IMG="$DIR/dashboard.png"   # giữ ảnh gần nhất để vẽ ngay khi Kindle đi ngủ
+TMP="/tmp/dashboard.png"
 . "$DIR/config.sh"
 
 log() {
   echo "$(date '+%Y-%m-%d %H:%M:%S') $*" >> "$LOG"
-  # giữ log nhỏ
   if [ "$(wc -c < "$LOG")" -gt 200000 ]; then tail -n 300 "$LOG" > "$LOG.tmp" && mv "$LOG.tmp" "$LOG"; fi
 }
-
-wifi() { lipc-set-prop com.lab126.cmd wirelessEnable "$1" 2>/dev/null; }
 
 battery() {
   b=$(lipc-get-prop com.lab126.powerd battLevel 2>/dev/null)
@@ -22,24 +25,13 @@ battery() {
   echo "${b:-100}"
 }
 
-init() {
-  log "=== Khởi động dashboard ==="
-  # Tắt giao diện Kindle để icon trạng thái không vẽ đè lên ảnh và cho phép ngủ sâu.
-  /etc/init.d/framework stop 2>/dev/null || {
-    stop framework >/dev/null 2>&1 || initctl stop framework >/dev/null 2>&1
-    stop lab126_gui >/dev/null 2>&1
-  }
-  initctl stop webreader >/dev/null 2>&1
-  { echo powersave > /sys/devices/system/cpu/cpu0/cpufreq/scaling_governor; } 2>/dev/null
-  lipc-set-prop com.lab126.powerd preventScreenSaver 1 2>/dev/null
-  # Giao diện tắt không đồng bộ và xoá màn hình khi tắt xong: chờ để không xoá mất ảnh vừa vẽ
-  sleep 8
+asleep() {   # Kindle đang ở màn hình chờ (không phải đang đọc sách)?
+  lipc-get-prop com.lab126.powerd state 2>/dev/null | grep -qi "screensaver\|suspend"
 }
 
-wait_net() {
-  # chờ tối đa 45 giây đến khi có Internet
+wait_net() {   # chờ tối đa 40 giây đến khi có Internet
   i=0
-  while [ $i -lt 45 ]; do
+  while [ $i -lt 40 ]; do
     curl -s -m 5 -o /dev/null -I "$IMAGE_URL" && return 0
     sleep 1
     i=$((i + 1))
@@ -47,30 +39,28 @@ wait_net() {
   return 1
 }
 
-fetch_and_show() {
-  wifi 1
-  if ! wait_net; then
-    log "Không có mạng"
-    wifi 0; sleep 15; wifi 1          # thử bật lại Wi-Fi một lần
-    wait_net || { eips 1 1 "Khong co Wi-Fi - se thu lai sau"; return 1; }
-  fi
-  rm -f "$IMG"
-  # thêm ?t=... để không bị bộ nhớ đệm CDN trả ảnh cũ
-  curl -s -L -m 60 -o "$IMG" "$IMAGE_URL?t=$(date +%s)"
-  if [ ! -s "$IMG" ]; then
-    log "Tải ảnh thất bại"
-    eips 1 1 "Tai anh that bai - se thu lai sau"
-    return 1
-  fi
-  eips -c
-  sleep 1
+fetch() {
+  # xin powerd hoãn ngủ một chút cho kịp tải (bỏ qua nếu firmware không có)
+  lipc-set-prop -i com.lab126.powerd deferSuspend 60 2>/dev/null
+  [ "$(lipc-get-prop com.lab126.cmd wirelessEnable 2>/dev/null)" = 1 ] || lipc-set-prop com.lab126.cmd wirelessEnable 1 2>/dev/null
+  wait_net || { log "Không có mạng"; return 1; }
+  rm -f "$TMP"
+  curl -s -L -m 60 -o "$TMP" "$IMAGE_URL?t=$(date +%s)"   # ?t= để CDN không trả ảnh cũ
+  [ -s "$TMP" ] || { log "Tải ảnh thất bại"; return 1; }
+  mv "$TMP" "$IMG"
+  return 0
+}
+
+show() {
+  [ -s "$IMG" ] || return 1
   out=$(eips -f -g "$IMG" 2>&1) || log "eips lỗi: $out"
   b=$(battery)
-  if [ "$b" -lt "${LOW_BATTERY:-15}" ] 2>/dev/null; then
-    eips 1 1 "PIN YEU ${b}% - HAY SAC"
-  fi
-  log "Đã cập nhật (pin ${b}%)"
-  return 0
+  [ "$b" -lt "${LOW_BATTERY:-15}" ] 2>/dev/null && eips 1 1 "PIN YEU ${b}% - HAY SAC"
+  log "Đã vẽ (pin ${b}%)"
+}
+
+refresh() {   # tải ảnh mới; nếu Kindle vẫn đang ngủ thì vẽ lên
+  fetch && asleep && show
 }
 
 sleep_secs() {
@@ -83,11 +73,9 @@ sleep_secs() {
     if [ "$ns" -gt "$ne" ]; then { [ "$h" -ge "$ns" ] || [ "$h" -lt "$ne" ]; } && night=1
     else { [ "$h" -ge "$ns" ] && [ "$h" -lt "$ne" ]; } && night=1; fi
     if [ $night -eq 1 ]; then
-      # ngủ tới giờ NIGHT_END (tính theo giờ tròn)
       left=$(( (ne - h + 24) % 24 ))
       [ $left -eq 0 ] && left=24
       until_end=$(( left * 3600 - $(date +%M | sed 's/^0//;s/^$/0/') * 60 ))
-      # NIGHT_INTERVAL_MIN > 0: ban đêm vẫn dậy làm mới mỗi N phút (không quá giờ NIGHT_END)
       nim=${NIGHT_INTERVAL_MIN:-0}
       if [ "$nim" -ge 5 ] 2>/dev/null && [ $(( nim * 60 )) -lt $until_end ]; then
         echo $(( nim * 60 ))
@@ -100,47 +88,23 @@ sleep_secs() {
   echo $(( mins * 60 ))
 }
 
-go_to_sleep() {
-  secs=$1
-  [ "${WIFI_OFF_WHILE_SLEEP:-1}" = 1 ] && wifi 0
-  log "Ngủ ${secs}s"
-  sleep 10   # chờ màn hình vẽ xong; cũng là khoảng để dừng script nếu cần
-  [ -n "$DASH_ONCE" ] && exit 0
-  RTC=/sys/class/rtc/rtc1
-  [ -d "$RTC" ] || RTC=/sys/class/rtc/rtc0
-  wake_at=$(( $(date +%s) + secs ))
-  # đặt báo thức RTC rồi ngủ sâu; nếu không được thì sleep thường
-  if { echo 0 > "$RTC/wakealarm" &&
-       echo "+${secs}" > "$RTC/wakealarm" &&
-       echo mem > /sys/power/state; } 2>/dev/null; then
-    # Tỉnh dậy sớm hơn giờ hẹn quá 60 giây = có người bấm nút nguồn → thoát dashboard
-    if [ "$(date +%s)" -lt $(( wake_at - 60 )) ]; then
-      exit_dashboard
-    fi
-  else
-    sleep "$secs"
-  fi
-}
+log "=== Bật dashboard (màn hình chờ) ==="
+fetch && log "Đã tải ảnh đầu tiên"
 
-exit_dashboard() {
-  log "Bấm nút nguồn → thoát dashboard, bật lại giao diện Kindle"
-  echo 0 > "$RTC/wakealarm" 2>/dev/null
-  eips -c
-  eips 1 1 "Dang thoat dashboard, may khoi dong lai ~3 phut..."
-  lipc-set-prop com.lab126.powerd preventScreenSaver 0 2>/dev/null
-  wifi 1
-  # Bật lại giao diện bằng lệnh start bị treo ở "Your Kindle is restarting" trên firmware mới
-  # → khởi động lại cả máy cho chắc (mất ~3 phút)
-  sync
-  reboot
-  exit 0
-}
-
-init
-while true; do
-  if fetch_and_show; then
-    go_to_sleep "$(sleep_secs)"
-  else
-    go_to_sleep 300   # lỗi thì 5 phút sau thử lại
-  fi
+# Theo dõi sự kiện của powerd. Việc tải chạy nền (&) để không lỡ sự kiện readyToSuspend.
+lipc-wait-event -m com.lab126.powerd goingToScreenSaver,readyToSuspend,wakeupFromSuspend 2>>"$LOG" |
+while read -r ev _; do
+  case "$ev" in
+    goingToScreenSaver)
+      sleep 3          # chờ Kindle vẽ màn hình chờ của nó xong rồi vẽ đè dashboard lên
+      show
+      refresh & ;;
+    readyToSuspend)
+      s=$(sleep_secs)
+      lipc-set-prop -i com.lab126.powerd rtcWakeup "$s" 2>/dev/null
+      log "Hẹn thức dậy sau ${s}s" ;;
+    wakeupFromSuspend)
+      asleep && refresh & ;;
+  esac
 done
+log "lipc-wait-event dừng, thoát dashboard"
