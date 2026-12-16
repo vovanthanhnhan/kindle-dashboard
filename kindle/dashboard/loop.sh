@@ -48,7 +48,7 @@ fetch() {
   rm -f "$TMP"
   curl -s -L -m 60 -o "$TMP" "$IMAGE_URL?t=$(date +%s)"   # ?t= để CDN không trả ảnh cũ
   [ -s "$TMP" ] || { log "Tải ảnh thất bại"; return 1; }
-  mv "$TMP" "$IMG"
+  cp "$TMP" "$IMG"   # cp chứ không mv: ổ FAT của Kindle không giữ được chủ sở hữu file
   return 0
 }
 
