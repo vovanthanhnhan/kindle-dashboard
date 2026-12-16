@@ -6,12 +6,14 @@
 #   - vẽ ảnh khi powerd báo "goingToScreenSaver" / "wakeupFromSuspend"
 #   - hẹn giờ thức bằng rtcWakeup khi powerd báo "readyToSuspend"
 # (Cách cũ tự ép ngủ bằng /sys/power/state thì giành quyền với powerd: Wi-Fi không lên, nút nguồn vô tác dụng.)
-# Được chạy nền bởi documents/Dashboard.sh; tắt bằng documents/Tat Dashboard.sh.
+# Được ctl.sh chạy nền (bản sao ở /tmp); bật/tắt bằng 2 "sách" Dashboard Lich & Todo / Tat Dashboard.
 
 DIR="${DASH_DIR:-/mnt/us/dashboard}"
 LOG="$DIR/log.txt"
 IMG="$DIR/dashboard.png"   # giữ ảnh gần nhất để vẽ ngay khi Kindle đi ngủ
-TMP="/tmp/dashboard.png"
+RUNDIR="${DASH_RUN:-/tmp}"
+TMP="$RUNDIR/dashboard.png"
+LOCK="$RUNDIR/dashboard_lock"
 . "$DIR/config.sh"
 
 log() {
@@ -25,7 +27,7 @@ battery() {
   echo "${b:-100}"
 }
 
-FLAG="/tmp/dashboard_asleep"   # có file = Kindle đang ở màn hình chờ (đặt/xoá theo sự kiện powerd)
+FLAG="$RUNDIR/dashboard_asleep"   # có file = Kindle đang ở màn hình chờ (đặt/xoá theo sự kiện powerd)
 asleep() { [ -f "$FLAG" ]; }
 
 wait_net() {   # chờ tối đa 40 giây đến khi có Internet
@@ -58,12 +60,14 @@ show() {
   log "Đã vẽ (pin ${b}%)"
 }
 
-WIFI_FLAG="/tmp/dashboard_wifi_off"   # có file = dashboard đã tự tắt Wi-Fi (để bật lại khi bạn dùng Kindle)
+WIFI_FLAG="$RUNDIR/dashboard_wifi_off"   # có file = dashboard đã tự tắt Wi-Fi (để bật lại khi bạn dùng Kindle)
 refresh() {   # tải ảnh mới; nếu Kindle vẫn đang ngủ thì vẽ lên rồi tắt Wi-Fi tới lần tải sau
+  mkdir "$LOCK" 2>/dev/null || return 0   # đang có lần tải khác chạy thì thôi
   fetch && asleep && show
   if asleep && [ "${WIFI_OFF_WHILE_SLEEP:-1}" = 1 ]; then
     lipc-set-prop com.lab126.cmd wirelessEnable 0 2>/dev/null && touch "$WIFI_FLAG"
   fi
+  rmdir "$LOCK" 2>/dev/null
 }
 
 sleep_secs() {
@@ -92,7 +96,7 @@ sleep_secs() {
 }
 
 log "=== Bật dashboard (màn hình chờ) ==="
-rm -f "$FLAG"
+rm -f "$FLAG"; rmdir "$LOCK" 2>/dev/null
 
 # Theo dõi sự kiện của powerd. Việc tải chạy nền (&) để không lỡ readyToSuspend
 # (powerd có lúc chỉ báo trước 1–2 giây rồi ngủ luôn).
@@ -104,6 +108,7 @@ events() {
   while true; do lipc-wait-event com.lab126.powerd $EVENTS 2>>"$LOG" || sleep 5; done
 }
 
+touch "$RUNDIR/dashboard_ready"   # báo cho ctl.sh: đã sẵn sàng, được cho Kindle ngủ
 events | while read -r ev _; do
   case "$ev" in
     goingToScreenSaver)

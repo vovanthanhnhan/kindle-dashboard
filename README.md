@@ -31,7 +31,7 @@ Trong bộ này có:
 | `apps_script.gs` | Code lấy lịch + việc cần làm (dán vào Apps Script, Phần 1) |
 | `setup_github.sh` | Script tự tạo repo GitHub và cài mọi thứ (Phần 2) |
 | `render.py`, `lunar.py`, `.github/` | Code vẽ ảnh dashboard, chạy trên GitHub |
-| `kindle/` | File chép vào Kindle (Phần 3) |
+| `kindle/` | File chép vào Kindle (Phần 3). `kindle/sim_test.sh` chạy thử toàn bộ logic trên máy tính, không chép vào Kindle |
 | `mac/` | Chỉ dùng cho phần mức dùng Claude (Phần 5) |
 
 ---
