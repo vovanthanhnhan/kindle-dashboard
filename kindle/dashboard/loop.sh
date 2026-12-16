@@ -58,8 +58,12 @@ show() {
   log "Đã vẽ (pin ${b}%)"
 }
 
-refresh() {   # tải ảnh mới; nếu Kindle vẫn đang ngủ thì vẽ lên
+WIFI_FLAG="/tmp/dashboard_wifi_off"   # có file = dashboard đã tự tắt Wi-Fi (để bật lại khi bạn dùng Kindle)
+refresh() {   # tải ảnh mới; nếu Kindle vẫn đang ngủ thì vẽ lên rồi tắt Wi-Fi tới lần tải sau
   fetch && asleep && show
+  if asleep && [ "${WIFI_OFF_WHILE_SLEEP:-1}" = 1 ]; then
+    lipc-set-prop com.lab126.cmd wirelessEnable 0 2>/dev/null && touch "$WIFI_FLAG"
+  fi
 }
 
 sleep_secs() {
@@ -107,7 +111,9 @@ events | while read -r ev _; do
       # chạy nền để không chặn readyToSuspend; chờ Kindle vẽ màn hình chờ của nó xong rồi vẽ đè dashboard lên
       ( sleep 3; asleep && show; refresh ) & ;;
     outOfScreenSaver)
-      rm -f "$FLAG" ;;
+      rm -f "$FLAG"
+      # bạn mở Kindle ra dùng: bật lại Wi-Fi nếu chính dashboard đã tắt nó
+      if [ -f "$WIFI_FLAG" ]; then rm -f "$WIFI_FLAG"; lipc-set-prop com.lab126.cmd wirelessEnable 1 2>/dev/null; fi ;;
     readyToSuspend)
       s=$(sleep_secs)
       lipc-set-prop -i com.lab126.powerd rtcWakeup "$s" 2>/dev/null
