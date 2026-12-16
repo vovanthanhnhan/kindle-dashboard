@@ -136,12 +136,12 @@ Từ giờ GitHub tự vẽ lại ảnh khoảng 15 phút/lần từ 8h–24h, v
    - `LOW_BATTERY=15`: pin dưới 15% sẽ hiện chữ cảnh báo ở góc màn hình.
 2. Cắm Kindle vào máy tính, chép:
    - cả thư mục **`kindle/dashboard/`** vào **gốc ổ Kindle**, để thành `Kindle/dashboard/`
-   - file **`kindle/documents/Dashboard.sh`** vào thư mục **`documents`** của Kindle
+   - 2 file **`kindle/documents/Dashboard.sh`** và **`kindle/documents/Tat Dashboard.sh`** vào thư mục **`documents`** của Kindle
 3. Rút cáp. Trong Thư viện sẽ có "cuốn sách" **Dashboard Lich & Todo**. Bấm vào để bật.
-   Màn hình báo "Da BAT dashboard". Từ giờ dashboard là **màn hình chờ** của Kindle: Kindle ngủ là dashboard hiện lên, và trong lúc ngủ cứ đến giờ máy tự thức dậy tải ảnh mới rồi ngủ tiếp.
+   Kindle tự ngủ và dashboard hiện lên. Từ giờ dashboard là **màn hình chờ** của Kindle: Kindle ngủ là dashboard hiện lên, và trong lúc ngủ cứ đến giờ máy tự thức dậy tải ảnh mới rồi ngủ tiếp.
 
 **Hiện dashboard:** bấm nút nguồn 1 lần (cho Kindle ngủ). **Về đọc sách:** bấm nút nguồn lần nữa, về giao diện Kindle ngay.
-**Tắt dashboard** (màn hình chờ trở lại như cũ): bấm "Dashboard Lich & Todo" thêm một lần. Kindle khởi động lại thì dashboard tắt, bấm lại để bật.
+**Tắt dashboard** (màn hình chờ trở lại như cũ): bấm **Tat Dashboard** trong Thư viện. Kindle khởi động lại thì dashboard cũng tắt, bấm "Dashboard Lich & Todo" để bật lại.
 
 ---
 

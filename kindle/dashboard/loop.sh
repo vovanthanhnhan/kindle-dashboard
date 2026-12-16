@@ -6,7 +6,7 @@
 #   - vẽ ảnh khi powerd báo "goingToScreenSaver" / "wakeupFromSuspend"
 #   - hẹn giờ thức bằng rtcWakeup khi powerd báo "readyToSuspend"
 # (Cách cũ tự ép ngủ bằng /sys/power/state thì giành quyền với powerd: Wi-Fi không lên, nút nguồn vô tác dụng.)
-# Được chạy nền bởi documents/Dashboard.sh (bấm lần nữa để tắt).
+# Được chạy nền bởi documents/Dashboard.sh; tắt bằng documents/Tat Dashboard.sh.
 
 DIR="${DASH_DIR:-/mnt/us/dashboard}"
 LOG="$DIR/log.txt"
@@ -25,9 +25,8 @@ battery() {
   echo "${b:-100}"
 }
 
-asleep() {   # Kindle đang ở màn hình chờ (không phải đang đọc sách)?
-  lipc-get-prop com.lab126.powerd state 2>/dev/null | grep -qi "screensaver\|suspend"
-}
+FLAG="/tmp/dashboard_asleep"   # có file = Kindle đang ở màn hình chờ (đặt/xoá theo sự kiện powerd)
+asleep() { [ -f "$FLAG" ]; }
 
 wait_net() {   # chờ tối đa 40 giây đến khi có Internet
   i=0
@@ -89,16 +88,26 @@ sleep_secs() {
 }
 
 log "=== Bật dashboard (màn hình chờ) ==="
-fetch && log "Đã tải ảnh đầu tiên"
+rm -f "$FLAG"
 
-# Theo dõi sự kiện của powerd. Việc tải chạy nền (&) để không lỡ sự kiện readyToSuspend.
-lipc-wait-event -m com.lab126.powerd goingToScreenSaver,readyToSuspend,wakeupFromSuspend 2>>"$LOG" |
-while read -r ev _; do
+# Theo dõi sự kiện của powerd. Việc tải chạy nền (&) để không lỡ readyToSuspend
+# (powerd có lúc chỉ báo trước 1–2 giây rồi ngủ luôn).
+EVENTS=goingToScreenSaver,outOfScreenSaver,readyToSuspend,wakeupFromSuspend
+events() {
+  lipc-wait-event -m com.lab126.powerd $EVENTS 2>>"$LOG"
+  # -m (nghe liên tục) không chạy được thì nghe từng sự kiện một
+  log "lipc-wait-event -m dừng, chuyển sang nghe từng sự kiện"
+  while true; do lipc-wait-event com.lab126.powerd $EVENTS 2>>"$LOG" || sleep 5; done
+}
+
+events | while read -r ev _; do
   case "$ev" in
     goingToScreenSaver)
-      sleep 3          # chờ Kindle vẽ màn hình chờ của nó xong rồi vẽ đè dashboard lên
-      show
-      refresh & ;;
+      touch "$FLAG"
+      # chạy nền để không chặn readyToSuspend; chờ Kindle vẽ màn hình chờ của nó xong rồi vẽ đè dashboard lên
+      ( sleep 3; asleep && show; refresh ) & ;;
+    outOfScreenSaver)
+      rm -f "$FLAG" ;;
     readyToSuspend)
       s=$(sleep_secs)
       lipc-set-prop -i com.lab126.powerd rtcWakeup "$s" 2>/dev/null
@@ -107,4 +116,3 @@ while read -r ev _; do
       asleep && refresh & ;;
   esac
 done
-log "lipc-wait-event dừng, thoát dashboard"
